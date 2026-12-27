@@ -214,6 +214,8 @@ export default class KDBush {
         let sp = 3;
         let count = 0;
         const r2 = r * r;
+        // A non-normal square can lose information even when the radius is finite.
+        const useHypot = (r2 < 2 ** -1022 || r2 === Infinity) && r >= 0 && Number.isFinite(r);
 
         // recursively search for items within radius in the kd-sorted arrays
         while (sp > 0) {
@@ -223,8 +225,14 @@ export default class KDBush {
 
             // if we reached "tree node", search linearly
             if (right - left <= nodeSize) {
-                for (let i = left; i <= right; i++) {
-                    if (sqDist(coords[2 * i], coords[2 * i + 1], qx, qy) <= r2) out[count++] = ids[i];
+                if (useHypot) {
+                    for (let i = left; i <= right; i++) {
+                        if (Math.hypot(coords[2 * i] - qx, coords[2 * i + 1] - qy) <= r) out[count++] = ids[i];
+                    }
+                } else {
+                    for (let i = left; i <= right; i++) {
+                        if (sqDist(coords[2 * i], coords[2 * i + 1], qx, qy) <= r2) out[count++] = ids[i];
+                    }
                 }
                 continue;
             }
@@ -235,7 +243,7 @@ export default class KDBush {
             // include the middle item if it's in range
             const x = coords[2 * m];
             const y = coords[2 * m + 1];
-            if (sqDist(x, y, qx, qy) <= r2) out[count++] = ids[m];
+            if (useHypot ? Math.hypot(x - qx, y - qy) <= r : sqDist(x, y, qx, qy) <= r2) out[count++] = ids[m];
 
             // queue search in halves that intersect the query
             if (axis === 0 ? qx - r <= x : qy - r <= y) {

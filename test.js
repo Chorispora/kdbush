@@ -173,3 +173,31 @@ function sqDist(a, b) {
     const dy = a[1] - b[1];
     return dx * dx + dy * dy;
 }
+
+test('radius queries stay within finite circles when squaring overflows or underflows', () => {
+    for (const scale of [1e200, 1e-200]) {
+        for (const nodeSize of [2, 64]) {
+            const index = new KDBush(5, nodeSize);
+            index.add(0, 0);
+            index.add(scale, scale);
+            index.add(2 * scale, 0);
+            index.add(-2 * scale, 0);
+            index.add(0, -2 * scale);
+            index.finish();
+
+            const out = new Uint32Array(5);
+            const count = index.withinInto(0, 0, 1.5 * scale, out);
+            assert.equal(count, 2, `scale ${scale}, node size ${nodeSize}`);
+            assert.deepEqual(Array.from(out.subarray(0, count)).sort(), [0, 1]);
+        }
+    }
+});
+
+test('a zero radius excludes distinct points even when their squared distance underflows', () => {
+    const index = new KDBush(3);
+    index.add(0, 0);
+    index.add(Number.MIN_VALUE, 0);
+    index.add(0, -Number.MIN_VALUE);
+    index.finish();
+    assert.deepEqual(index.within(0, 0, 0), [0]);
+});
